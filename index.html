@@ -1,0 +1,971 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Backward Corsi Block-Tapping Task</title>
+
+<!-- Excel export library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 15px;
+    min-height: 100vh;
+    background: #EEEEEE;
+    color: #222;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+.screen {
+    display: none;
+    min-height: 90vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.screen.active {
+    display: flex;
+}
+
+h1 {
+    font-size: 30px;
+    margin-bottom: 25px;
+}
+
+p {
+    font-size: 20px;
+    line-height: 1.6;
+    max-width: 800px;
+}
+
+.instructions {
+    max-width: 850px;
+    font-size: 22px;
+    line-height: 1.7;
+}
+
+input {
+    width: 160px;
+    padding: 12px;
+    margin: 15px;
+    font-size: 24px;
+    text-align: center;
+    border: 1px solid #777;
+    border-radius: 5px;
+}
+
+button {
+    padding: 13px 25px;
+    margin: 12px;
+    border: none;
+    border-radius: 6px;
+    background: #4CAF50;
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #419546;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.error {
+    min-height: 25px;
+    color: #b00020;
+    font-size: 17px;
+}
+
+#board {
+    position: relative;
+    width: min(600px, 94vw);
+    aspect-ratio: 6 / 5;
+    background: #fafafa;
+    border: 2px solid #ccc;
+    border-radius: 8px;
+    margin: 10px auto;
+    overflow: hidden;
+}
+
+.block {
+    position: absolute;
+    width: 10%;
+    aspect-ratio: 1 / 1;
+    background: #6c5ce7;
+    border-radius: 8px;
+    border: 2px solid #5545c7;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+}
+
+.block.yellow {
+    background: #ffe000;
+    border-color: #d6b900;
+}
+
+.block.ticked {
+    border: 4px solid #00a878;
+    background: #a29bfe;
+}
+
+.block:disabled {
+    cursor: default;
+}
+
+#feedback {
+    min-height: 45px;
+    font-size: 32px;
+    font-weight: bold;
+    margin: 10px;
+}
+
+#sequenceMessage {
+    font-size: 20px;
+    min-height: 30px;
+    margin: 8px;
+}
+
+#doneButton {
+    background: #444;
+    min-width: 140px;
+}
+
+#doneButton:hover {
+    background: #222;
+}
+
+.countdown {
+    font-size: 90px;
+    font-weight: bold;
+}
+
+.summary {
+    font-size: 21px;
+    line-height: 1.8;
+    text-align: left;
+    max-width: 700px;
+    margin: 20px auto;
+}
+
+@media (max-width: 500px) {
+    .instructions {
+        font-size: 19px;
+    }
+
+    p {
+        font-size: 18px;
+    }
+
+    h1 {
+        font-size: 26px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- PARTICIPANT ID -->
+<div id="idScreen" class="screen active">
+    <h1>Backward Corsi Block-Tapping Task</h1>
+
+    <p>Please enter your three-digit participant number.</p>
+
+    <input
+        id="participantInput"
+        type="text"
+        inputmode="numeric"
+        maxlength="3"
+        placeholder="e.g. 101"
+        autocomplete="off"
+    >
+
+    <div id="idError" class="error"></div>
+
+    <button onclick="submitParticipant()">Continue</button>
+</div>
+
+
+<!-- INSTRUCTIONS -->
+<div id="instructionScreen" class="screen">
+    <h1>Instructions</h1>
+
+    <div class="instructions">
+        <p>In this task, you will see nine purple blocks.</p>
+
+        <p>Some of the blocks will light up yellow, one at a time, in a particular sequence.</p>
+
+        <p>Watch carefully and remember the order in which the blocks light up.</p>
+
+        <p>After the sequence has finished, a sound will indicate that you can respond.</p>
+
+        <p><strong>Your task is to click the blocks in the REVERSE order in which they appeared.</strong></p>
+
+        <p>For example, if the sequence is 2 → 5 → 1, your response should be 1 → 5 → 2.</p>
+
+        <p>The sequences will become longer as you progress successfully.</p>
+
+        <p>Click DONE when you have finished entering your sequence.</p>
+    </div>
+
+    <button onclick="startCountdown()">Start Experiment</button>
+</div>
+
+
+<!-- COUNTDOWN -->
+<div id="countdownScreen" class="screen">
+    <h1>Get Ready</h1>
+    <div id="countdownNumber" class="countdown">3</div>
+</div>
+
+
+<!-- TASK -->
+<div id="taskScreen" class="screen">
+    <h1>Backward Corsi Task</h1>
+
+    <div id="sequenceMessage">
+        Watch the blocks carefully.
+    </div>
+
+    <div id="board">
+        <!-- Blocks are created by JavaScript -->
+    </div>
+
+    <button id="doneButton" onclick="finishResponse()" disabled>
+        DONE
+    </button>
+
+    <div id="feedback"></div>
+</div>
+
+
+<!-- COMPLETION -->
+<div id="completeScreen" class="screen">
+    <h1>Experiment Completed</h1>
+
+    <div id="finalSummary" class="summary"></div>
+
+    <p>Thank you for participating.</p>
+
+    <button onclick="exportExcel()">
+        Download Results (Excel)
+    </button>
+
+    <div id="exportMessage"></div>
+</div>
+
+
+<script>
+
+// ======================================================
+// EXPERIMENT SETTINGS
+// ======================================================
+
+const INITIAL_SPAN = 2;
+const MAX_SPAN = 9;
+
+const BLOCK_ON_TIME = 300;
+const BLOCK_OFF_TIME = 300;
+
+const RESPONSE_TIMEOUT = 10000;
+const FEEDBACK_TIME = 1000;
+const BETWEEN_TRIAL_TIME = 1000;
+
+
+// ======================================================
+// EXPERIMENT VARIABLES
+// ======================================================
+
+let participantId = "";
+
+let currentCount = INITIAL_SPAN;
+let errorCount = 0;
+let maxSpan = 0;
+
+let targetSequence = [];
+let userSequence = [];
+
+let trialNumber = 0;
+let trialData = [];
+
+let acceptingClicks = false;
+let trialStartTime = null;
+let firstResponseRT = "";
+let responseTimer = null;
+let sequenceTimer = null;
+let feedbackTimer = null;
+let countdownTimer = null;
+
+let responseStarted = false;
+
+
+// ======================================================
+// BLOCK POSITIONS
+// Adapted from the supplied forward-version HTML.
+// Coordinates are percentages of the 600 x 500 board.
+// ======================================================
+
+const blockCoords = [
+    { top: 50, left: 100 },  // Block 1
+    { top: 80, left: 250 },  // Block 2
+    { top: 40, left: 350 },  // Block 3
+    { top: 150, left: 80 },  // Block 4
+    { top: 200, left: 250 }, // Block 5
+    { top: 120, left: 450 }, // Block 6
+    { top: 350, left: 150 }, // Block 7
+    { top: 300, left: 380 }, // Block 8
+    { top: 380, left: 480 }  // Block 9
+];
+
+
+// ======================================================
+// SCREEN MANAGEMENT
+// ======================================================
+
+function showScreen(screenId) {
+
+    document.querySelectorAll(".screen").forEach(screen => {
+        screen.classList.remove("active");
+    });
+
+    document.getElementById(screenId).classList.add("active");
+}
+
+
+function clearAllTimers() {
+    clearTimeout(responseTimer);
+    clearTimeout(sequenceTimer);
+    clearTimeout(feedbackTimer);
+    clearTimeout(countdownTimer);
+}
+
+
+// ======================================================
+// PARTICIPANT NUMBER
+// ======================================================
+
+function submitParticipant() {
+
+    const input = document.getElementById("participantInput").value.trim();
+
+    if (!/^\d{3}$/.test(input)) {
+        document.getElementById("idError").textContent =
+            "Please enter exactly three digits.";
+        return;
+    }
+
+    participantId = input;
+
+    document.getElementById("idError").textContent = "";
+
+    showScreen("instructionScreen");
+}
+
+
+// ======================================================
+// COUNTDOWN
+// ======================================================
+
+function startCountdown() {
+
+    showScreen("countdownScreen");
+
+    let count = 3;
+
+    document.getElementById("countdownNumber").textContent = count;
+
+    function nextCount() {
+
+        count--;
+
+        if (count > 0) {
+            document.getElementById("countdownNumber").textContent = count;
+
+            countdownTimer = setTimeout(nextCount, 1000);
+
+        } else {
+            startExperiment();
+        }
+    }
+
+    countdownTimer = setTimeout(nextCount, 1000);
+}
+
+
+// ======================================================
+// AUDIO SIGNAL
+// Uses a generated beep because the original go.mp3
+// file was not supplied.
+// ======================================================
+
+function playGoSignal() {
+
+    try {
+
+        const AudioContext =
+            window.AudioContext || window.webkitAudioContext;
+
+        const context = new AudioContext();
+
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+
+        oscillator.frequency.value = 587.33;
+
+        gain.gain.setValueAtTime(0.1, context.currentTime);
+
+        oscillator.start();
+
+        oscillator.stop(context.currentTime + 0.15);
+
+    } catch (error) {
+        // Task can continue if audio is unavailable.
+    }
+}
+
+
+// ======================================================
+// CREATE THE NINE BLOCKS
+// ======================================================
+
+function setupBlocks() {
+
+    const board = document.getElementById("board");
+
+    board.innerHTML = "";
+
+    blockCoords.forEach((coord, index) => {
+
+        const block = document.createElement("button");
+
+        block.type = "button";
+        block.className = "block";
+        block.dataset.index = index + 1;
+
+        block.style.top = (coord.top / 500 * 100) + "%";
+        block.style.left = (coord.left / 600 * 100) + "%";
+
+        block.style.padding = "0";
+        block.style.margin = "0";
+
+        block.setAttribute(
+            "aria-label",
+            "Block " + (index + 1)
+        );
+
+        block.onclick = () => handleBlockClick(index + 1);
+
+        board.appendChild(block);
+    });
+}
+
+
+// ======================================================
+// RANDOM SEQUENCE GENERATION
+// No consecutive repetitions, following the forward
+// version supplied by the user.
+// ======================================================
+
+function generateSequence(length) {
+
+    const sequence = [];
+
+    while (sequence.length < length) {
+
+        const randomBlock = Math.floor(Math.random() * 9) + 1;
+
+        if (
+            sequence.length === 0 ||
+            sequence[sequence.length - 1] !== randomBlock
+        ) {
+            sequence.push(randomBlock);
+        }
+    }
+
+    return sequence;
+}
+
+
+// ======================================================
+// START EXPERIMENT
+// ======================================================
+
+function startExperiment() {
+
+    setupBlocks();
+
+    currentCount = INITIAL_SPAN;
+    errorCount = 0;
+    maxSpan = 0;
+    trialNumber = 0;
+    trialData = [];
+
+    showScreen("taskScreen");
+
+    runTrial();
+}
+
+
+// ======================================================
+// RUN A TRIAL
+// ======================================================
+
+function runTrial() {
+
+    acceptingClicks = false;
+    responseStarted = false;
+
+    userSequence = [];
+
+    firstResponseRT = "";
+
+    document.getElementById("feedback").textContent = "";
+    document.getElementById("sequenceMessage").textContent =
+        "Watch the blocks carefully.";
+
+    document.getElementById("doneButton").disabled = true;
+
+    clearTimeout(responseTimer);
+    clearTimeout(sequenceTimer);
+
+    document.querySelectorAll(".block").forEach(block => {
+        block.classList.remove("yellow", "ticked");
+        block.disabled = true;
+    });
+
+    // Generate a new sequence.
+    targetSequence = generateSequence(currentCount);
+
+    trialNumber++;
+
+    // Present the sequence.
+    presentSequence();
+}
+
+
+// ======================================================
+// PRESENT SEQUENCE
+// Each block is yellow for 300 ms, followed by a
+// 300 ms blank interval.
+// ======================================================
+
+function presentSequence() {
+
+    let index = 0;
+
+    function showNextBlock() {
+
+        document.querySelectorAll(".block").forEach(block => {
+            block.classList.remove("yellow");
+        });
+
+        if (index >= targetSequence.length) {
+
+            // Sequence presentation has ended.
+            sequenceTimer = setTimeout(() => {
+
+                document.querySelectorAll(".block").forEach(block => {
+                    block.classList.remove("yellow");
+                });
+
+                playGoSignal();
+
+                document.getElementById("sequenceMessage").textContent =
+                    "Now reproduce the sequence BACKWARDS.";
+
+                acceptingClicks = true;
+
+                document.getElementById("doneButton").disabled = false;
+
+                document.querySelectorAll(".block").forEach(block => {
+                    block.disabled = false;
+                });
+
+                trialStartTime = performance.now();
+
+                // Maximum waiting time for each response.
+                startResponseTimeout();
+
+            }, BLOCK_OFF_TIME);
+
+            return;
+        }
+
+        const blockNumber = targetSequence[index];
+
+        const block = document.querySelector(
+            `.block[data-index="${blockNumber}"]`
+        );
+
+        if (block) {
+            block.classList.add("yellow");
+        }
+
+        index++;
+
+        sequenceTimer = setTimeout(() => {
+
+            document.querySelectorAll(".block").forEach(block => {
+                block.classList.remove("yellow");
+            });
+
+            sequenceTimer = setTimeout(showNextBlock, BLOCK_OFF_TIME);
+
+        }, BLOCK_ON_TIME);
+    }
+
+    showNextBlock();
+}
+
+
+// ======================================================
+// RESPONSE TIMEOUT
+// A 10-second inactivity timeout is used for each
+// response entry. If it expires, the trial is scored
+// as incorrect.
+// ======================================================
+
+function startResponseTimeout() {
+
+    clearTimeout(responseTimer);
+
+    responseTimer = setTimeout(() => {
+
+        if (acceptingClicks) {
+            acceptingClicks = false;
+            evaluateTrial("TIMEOUT");
+        }
+
+    }, RESPONSE_TIMEOUT);
+}
+
+
+// ======================================================
+// RECORD BLOCK CLICKS
+// ======================================================
+
+function handleBlockClick(blockNumber) {
+
+    if (!acceptingClicks) return;
+
+    if (userSequence.length >= MAX_SPAN) return;
+
+    if (!responseStarted) {
+        responseStarted = true;
+        firstResponseRT = Math.round(
+            performance.now() - trialStartTime
+        );
+    }
+
+    userSequence.push(blockNumber);
+
+    // Show a brief visual indicator.
+    const block = document.querySelector(
+        `.block[data-index="${blockNumber}"]`
+    );
+
+    if (block) {
+        block.classList.add("ticked");
+
+        setTimeout(() => {
+            block.classList.remove("ticked");
+        }, 200);
+    }
+
+    // Reset inactivity timeout after each response.
+    startResponseTimeout();
+
+    document.getElementById("sequenceMessage").textContent =
+        "Blocks selected: " + userSequence.length +
+        ". Click DONE when finished.";
+}
+
+
+// ======================================================
+// END RESPONSE
+// Corresponds to clicking the DONE bitmap in the
+// original backward-version source.
+// ======================================================
+
+function finishResponse() {
+
+    if (!acceptingClicks) return;
+
+    acceptingClicks = false;
+
+    clearTimeout(responseTimer);
+
+    evaluateTrial("RESPONDED");
+}
+
+
+// ======================================================
+// EVALUATE TRIAL
+// Compare the user's sequence against the reverse
+// of the presented sequence.
+// ======================================================
+
+function evaluateTrial(responseStatus) {
+
+    acceptingClicks = false;
+
+    document.getElementById("doneButton").disabled = true;
+
+    document.querySelectorAll(".block").forEach(block => {
+        block.disabled = true;
+        block.classList.remove("yellow");
+    });
+
+    const correctSequence = [...targetSequence].reverse();
+
+    const isCorrect =
+        responseStatus === "RESPONDED" &&
+        userSequence.length === currentCount &&
+        userSequence.every(
+            (value, index) => value === correctSequence[index]
+        );
+
+    const accuracy = isCorrect ? 1 : 0;
+
+    const responseDuration = responseStarted
+        ? Math.round(performance.now() - trialStartTime)
+        : "";
+
+    // Update span and error counters.
+    if (isCorrect) {
+
+        maxSpan = currentCount;
+
+        currentCount++;
+
+        errorCount = 0;
+
+    } else {
+
+        errorCount++;
+    }
+
+    // Record trial data.
+    trialData.push({
+
+        participant: participantId,
+
+        trialNumber: trialNumber,
+
+        spanLength: targetSequence.length,
+
+        targetSequence: targetSequence.join("-"),
+
+        correctBackwardSequence: correctSequence.join("-"),
+
+        participantResponse: userSequence.join("-"),
+
+        responseCount: userSequence.length,
+
+        accuracy: accuracy,
+
+        result: isCorrect ? "CORRECT" : "INCORRECT",
+
+        responseStatus: responseStatus,
+
+        firstResponseRT: firstResponseRT,
+
+        responseDuration: responseDuration,
+
+        consecutiveErrors: errorCount,
+
+        bestSpanSoFar: maxSpan
+    });
+
+
+    // Feedback.
+    const feedback = document.getElementById("feedback");
+
+    if (isCorrect) {
+
+        feedback.textContent = "✔ Correct";
+        feedback.style.color = "#009966";
+
+    } else {
+
+        feedback.textContent = "✖ Incorrect";
+        feedback.style.color = "#cc2222";
+    }
+
+
+    // Stop after two consecutive errors or successful
+    // completion of span length 9.
+    feedbackTimer = setTimeout(() => {
+
+        if (errorCount >= 2 || currentCount > MAX_SPAN) {
+
+            endExperiment();
+
+        } else {
+
+            document.getElementById("feedback").textContent = "";
+
+            document.getElementById("sequenceMessage").textContent =
+                "Get ready for the next sequence.";
+
+            feedbackTimer = setTimeout(() => {
+                runTrial();
+            }, BETWEEN_TRIAL_TIME);
+        }
+
+    }, FEEDBACK_TIME);
+}
+
+
+// ======================================================
+// END EXPERIMENT
+// ======================================================
+
+function endExperiment() {
+
+    clearAllTimers();
+
+    acceptingClicks = false;
+
+    const summary = `
+        <p><strong>Participant number:</strong> ${participantId}</p>
+        <p><strong>Backward Corsi span:</strong> ${maxSpan} items</p>
+        <p><strong>Total trials:</strong> ${trialData.length}</p>
+        <p><strong>Correct trials:</strong> ${
+            trialData.filter(t => t.accuracy === 1).length
+        }</p>
+        <p><strong>Incorrect trials:</strong> ${
+            trialData.filter(t => t.accuracy === 0).length
+        }</p>
+    `;
+
+    document.getElementById("finalSummary").innerHTML = summary;
+
+    showScreen("completeScreen");
+}
+
+
+// ======================================================
+// EXCEL EXPORT
+// ======================================================
+
+function exportExcel() {
+
+    const exportMessage = document.getElementById("exportMessage");
+
+    const summaryData = [{
+        "Participant Number": participantId,
+        "Backward Corsi Span": maxSpan,
+        "Total Trials": trialData.length,
+        "Correct Trials": trialData.filter(t => t.accuracy === 1).length,
+        "Incorrect Trials": trialData.filter(t => t.accuracy === 0).length,
+        "Stopping Rule": errorCount >= 2
+            ? "Two consecutive errors"
+            : "Maximum span completed"
+    }];
+
+    const detailedData = trialData.map(t => ({
+        "Participant Number": t.participant,
+        "Trial Number": t.trialNumber,
+        "Span Length": t.spanLength,
+        "Presented Sequence": t.targetSequence,
+        "Correct Backward Sequence": t.correctBackwardSequence,
+        "Participant Response": t.participantResponse,
+        "Number of Responses": t.responseCount,
+        "Accuracy (1=Correct, 0=Incorrect)": t.accuracy,
+        "Result": t.result,
+        "Response Status": t.responseStatus,
+        "First Response RT (ms)": t.firstResponseRT,
+        "Response Duration (ms)": t.responseDuration,
+        "Consecutive Errors": t.consecutiveErrors,
+        "Best Span So Far": t.bestSpanSoFar
+    }));
+
+    // Use Excel workbook if SheetJS is available.
+    if (typeof XLSX !== "undefined") {
+
+        const workbook = XLSX.utils.book_new();
+
+        const summarySheet = XLSX.utils.json_to_sheet(summaryData);
+        const trialSheet = XLSX.utils.json_to_sheet(detailedData);
+
+        XLSX.utils.book_append_sheet(
+            workbook,
+            summarySheet,
+            "Summary"
+        );
+
+        XLSX.utils.book_append_sheet(
+            workbook,
+            trialSheet,
+            "Trial Data"
+        );
+
+        XLSX.writeFile(
+            workbook,
+            `Backward_Corsi_${participantId}.xlsx`
+        );
+
+        exportMessage.textContent = "Excel file downloaded.";
+
+    } else {
+
+        // CSV fallback if the Excel library is unavailable.
+        const headers = Object.keys(detailedData[0] || {});
+
+        const rows = [
+            headers.join(","),
+
+            ...detailedData.map(row =>
+                headers.map(header =>
+                    `"${String(row[header] ?? "").replace(/"/g, '""')}"`
+                ).join(",")
+            )
+        ];
+
+        const csv = rows.join("\n");
+
+        const blob = new Blob(
+            [csv],
+            { type: "text/csv;charset=utf-8;" }
+        );
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = `Backward_Corsi_${participantId}.csv`;
+
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        URL.revokeObjectURL(url);
+
+        exportMessage.textContent =
+            "Excel library unavailable. CSV file downloaded instead.";
+    }
+}
+
+</script>
+
+</body>
+</html>
